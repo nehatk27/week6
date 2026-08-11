@@ -4,10 +4,10 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "start": "node dist/day1/index.js",
-    "dev": "tsx src/day1/index.ts",
+    "start": "node",
+    "dev": "tsx",
     "build": "tsc",
-    "test": "jest"
+    "test": "jest --verbose"
   },
   "keywords": [],
   "author": "",
