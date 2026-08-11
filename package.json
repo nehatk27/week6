@@ -7,7 +7,7 @@
     "start": "node",
     "dev": "tsx",
     "build": "tsc",
-    "test": "jest"
+    "test": "jest --verbose"
   },
   "keywords": [],
   "author": "",
