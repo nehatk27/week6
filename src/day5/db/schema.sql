@@ -25,6 +25,9 @@ CREATE TABLE tickets (
     category_id INTEGER NOT NULL REFERENCES categories (id),
     title TEXT NOT NULL,
     description TEXT NOT NULL,
+    priority TEXT NOT NULL DEFAULT 'MEDIUM' CHECK (
+        priority IN ('LOW', 'MEDIUM', 'HIGH')
+    ),
     status TEXT NOT NULL DEFAULT 'OPEN',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP

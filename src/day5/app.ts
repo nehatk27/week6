@@ -1,8 +1,8 @@
 import express from "express";
 import ticketRoutes from "./routes/ticketRoutes";
-import {logger} from "./middleware/logger";
-import {notFound} from "./middleware/notFound";
-import {errorHandler} from "./middleware/errorHandler";
+import { logger } from "./middleware/logger";
+import { notFound } from "./middleware/notFound";
+import { errorHandler } from "./middleware/errorHandler";
 
 export const app = express();
 app.use(express.json());
