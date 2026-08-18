@@ -1,0 +1,11 @@
+DROP TABLE IF EXISTS approvals;
+
+DROP TABLE IF EXISTS maintenance;
+
+DROP TABLE IF EXISTS bookings;
+
+DROP TABLE IF EXISTS equipment;
+
+DROP TABLE IF EXISTS categories;
+
+DROP TABLE IF EXISTS employees;
