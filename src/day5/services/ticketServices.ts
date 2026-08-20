@@ -1,43 +1,38 @@
 import {
-  readTickets,
-  writeTickets,
+  findAllTickets,
+  findTicketById,
+  createTicketInDb,
+  updateTicketStatusInDb,
+  assignTicketInDb,
+  deleteTicketInDb,
   type Ticket,
 } from "../repositories/ticketRepository";
 
 export async function createTicket(
+  customer_id: number,
+  category_id: number,
   title: string,
   description: string,
   priority: "high" | "medium" | "low" = "medium",
   assignee?: string,
 ): Promise<Ticket> {
-  const existingTickets = await readTickets();
-
-  const maxId = existingTickets.length
-    ? Math.max(...existingTickets.map((ticket) => ticket.id))
-    : 0;
-  const nextId = maxId + 1;
-
-  const newTicket: Ticket = {
-    id: nextId,
-    title: title,
-    description: description,
-    priority: priority,
-    status: "open",
-    assignee: assignee,
-  };
-
-  await writeTickets([...existingTickets, newTicket]);
-  return newTicket;
+  return await createTicketInDb(
+    customer_id,
+    category_id,
+    title,
+    description,
+    priority,
+    assignee,
+  );
 }
 
 export async function listTickets(): Promise<Ticket[]> {
-  const tickets = await readTickets();
+  const tickets = await findAllTickets();
   return tickets;
 }
 
 export async function getTicketById(id: number): Promise<Ticket> {
-  const allTickets = await readTickets();
-  const ticket = allTickets.find((t) => t.id === id);
+  const ticket = await findTicketById(id);
   if (!ticket) {
     throw new Error(`Ticket with ID ${id} not found`);
   }
@@ -48,13 +43,11 @@ export async function updateTicketStatus(
   id: number,
   status: "open" | "in-progress" | "resolved",
 ): Promise<Ticket> {
-  const allTickets = await readTickets();
-  const ticket = allTickets.find((t) => t.id === id);
+  const ticket = await updateTicketStatusInDb(id, status);
+
   if (!ticket) {
     throw new Error(`Ticket with ID ${id} not found`);
   }
-  ticket.status = status;
-  await writeTickets(allTickets);
   return ticket;
 }
 
@@ -62,23 +55,19 @@ export async function assignTicket(
   id: number,
   assignee: string,
 ): Promise<Ticket> {
-  const allTickets = await readTickets();
-  const ticket = allTickets.find((t) => t.id === id);
+  const ticket = await assignTicketInDb(id, assignee);
   if (!ticket) {
     throw new Error(`Ticket with ID ${id} not found`);
   }
-  ticket.assignee = assignee;
-  await writeTickets(allTickets);
+
   return ticket;
 }
 
-export async function deleteTicket(id: number): Promise<Ticket[]> {
-  const allTickets = await readTickets();
-  const ticketToDelete = allTickets.find((t) => t.id === id);
-  if (!ticketToDelete) {
+export async function deleteTicket(id: number): Promise<Ticket> {
+  const ticket = await deleteTicketInDb(id);
+  if (!ticket) {
     throw new Error(`Ticket with ID ${id} not found`);
   }
-  const updatedTickets = allTickets.filter((t) => t.id !== id);
-  await writeTickets(updatedTickets);
-  return updatedTickets;
+
+  return ticket;
 }

@@ -3,15 +3,26 @@ import ticketRoutes from "./routes/ticketRoutes";
 import { logger } from "./middleware/logger";
 import { notFound } from "./middleware/notFound";
 import { errorHandler } from "./middleware/errorHandler";
+import { checkDatabaseConnection } from "./db/database";
 
 export const app = express();
 app.use(express.json());
 app.use(logger);
 
-app.get("/health", (_req, res) => {
-  res.status(200).json({
-    status: "UP",
-  });
+app.get("/health", async (_req, res) => {
+  try {
+    await checkDatabaseConnection();
+
+    res.status(200).json({
+      status: "UP",
+      database: "UP",
+    });
+  } catch (error) {
+    res.status(503).json({
+      status: "DOWN",
+      database: "DOWN",
+    });
+  }
 });
 
 app.use(ticketRoutes);

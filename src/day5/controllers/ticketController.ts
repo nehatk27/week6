@@ -13,9 +13,16 @@ export async function createTicketController(
   req: Request,
   res: Response,
 ): Promise<void> {
-  const { title, description, priority, assignee } = req.body;
+  const { customer_id, category_id, title, description, priority, assignee } =
+    req.body;
 
   if (
+    typeof customer_id !== "number" ||
+    !Number.isInteger(customer_id) ||
+    customer_id < 1 ||
+    typeof category_id !== "number" ||
+    !Number.isInteger(category_id) ||
+    category_id < 1 ||
     typeof title !== "string" ||
     title.trim() === "" ||
     typeof description !== "string" ||
@@ -33,6 +40,8 @@ export async function createTicketController(
   }
 
   const newTicket = await createTicket(
+    customer_id,
+    category_id,
     title.trim(),
     description.trim(),
     priority as "high" | "medium" | "low",
