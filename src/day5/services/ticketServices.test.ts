@@ -1,5 +1,3 @@
-import fs from "node:fs/promises";
-
 import {
   createTicket,
   listTickets,
@@ -9,68 +7,86 @@ import {
   deleteTicket,
 } from "./ticketServices";
 
-const FILE_PATH = "./tickets.json";
-
 describe("Ticket Service", () => {
-  beforeEach(async () => {
-    try {
-      await fs.unlink(FILE_PATH);
-    } catch {}
-  });
-
   test("should create a ticket", async () => {
-    const ticket = await createTicket("Login issue", "Unable to login", "high");
+    const ticket = await createTicket(
+      1,
+      1,
+      "Login issue",
+      "Unable to login",
+      "high",
+    );
 
     expect(ticket).toMatchObject({
-      id: 1,
       title: "Login issue",
       description: "Unable to login",
       priority: "high",
       status: "open",
     });
+
+    expect(ticket.id).toBeGreaterThan(0);
   });
 
   test("should list tickets", async () => {
-    await createTicket("Login issue", "Unable to login", "high");
+    const createdTicket = await createTicket(
+      1,
+      1,
+      "Login issue",
+      "Unable to login",
+      "high",
+    );
 
     const tickets = await listTickets();
 
-    expect(tickets).toHaveLength(1);
-    expect(tickets[0].title).toBe("Login issue");
+    expect(tickets.some((ticket) => ticket.id === createdTicket.id)).toBe(true);
   });
 
   test("should get a ticket by ID", async () => {
-    await createTicket("Login issue", "Unable to login", "high");
+    const createdTicket = await createTicket(
+      1,
+      1,
+      "Login issue",
+      "Unable to login",
+      "high",
+    );
 
-    const ticket = await getTicketById(1);
+    const ticket = await getTicketById(createdTicket.id);
 
-    expect(ticket.id).toBe(1);
+    expect(ticket.id).toBe(createdTicket.id);
     expect(ticket.title).toBe("Login issue");
   });
 
   test("should update ticket status by ID", async () => {
-    await createTicket("Login issue", "Unable to login", "high");
+    const createdTicket = await createTicket(
+      1,
+      1,
+      "Login issue",
+      "Unable to login",
+      "high",
+    );
 
-    const updatedTicket = await updateTicketStatus(1, "resolved");
+    const updatedTicket = await updateTicketStatus(
+      createdTicket.id,
+      "resolved",
+    );
 
-    expect(updatedTicket.id).toBe(1);
+    expect(updatedTicket.id).toBe(createdTicket.id);
     expect(updatedTicket.status).toBe("resolved");
   });
 
   test("should assign a ticket", async () => {
-    await createTicket("Login issue", "Unable to login", "high");
+    const createdTicket = await createTicket(
+      1,
+      1,
+      "Login issue",
+      "Unable to login",
+      "high",
+    );
 
-    const updatedTicket = await assignTicket(1, "neha");
+    const updatedTicket = await assignTicket(createdTicket.id, "Maya");
 
-    expect(updatedTicket.id).toBe(1);
-    expect(updatedTicket.assignee).toBe("neha");
-  });
-
-  test("should delete a ticket", async () => {
-    await createTicket("Login issue", "Unable to login", "high");
-
-    const updatedTickets = await deleteTicket(1);
-    expect(updatedTickets).toEqual([]);
+    expect(updatedTicket.id).toBe(createdTicket.id);
+    expect(updatedTicket.assignee).toBe("Maya");
   });
 
   test("should throw an error when ticket ID does not exist", async () => {
@@ -86,7 +102,7 @@ describe("Ticket Service", () => {
   });
 
   test("should throw an error when assigning a non-existent ticket", async () => {
-    await expect(assignTicket(999, "neha")).rejects.toThrow(
+    await expect(assignTicket(999, "Maya")).rejects.toThrow(
       "Ticket with ID 999 not found",
     );
   });

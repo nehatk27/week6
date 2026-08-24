@@ -1,4 +1,5 @@
-import pool from "../db/database";
+import prisma from "../db/prisma";
+import { Prisma } from "../../generated/prisma/client";
 export interface Ticket {
   id: number;
   title: string;
@@ -8,48 +9,53 @@ export interface Ticket {
   assignee?: string;
 }
 
-// const FILE_PATH = "./tickets.json";
-
 export async function findAllTickets(): Promise<Ticket[]> {
-  const result = await pool.query(`
-    SELECT
-      t.id,
-      t.title,
-      t.description,
-      LOWER(t.priority) AS priority,
-      LOWER(REPLACE(t.status, '_', '-')) AS status,
-      u.name AS assignee
-    FROM tickets t
-    LEFT JOIN assignments a
-      ON t.id = a.ticket_id
-    LEFT JOIN users u
-      ON a.user_id = u.id
-  `);
+  const tickets = await prisma.tickets.findMany({
+    include: {
+      assignments: {
+        include: {
+          users: true,
+        },
+      },
+    },
+  });
 
-  return result.rows;
+  return tickets.map((ticket) => ({
+    id: ticket.id,
+    title: ticket.title,
+    description: ticket.description,
+    priority: ticket.priority.toLowerCase() as Ticket["priority"],
+    status: ticket.status.toLowerCase().replace("_", "-") as Ticket["status"],
+    assignee: ticket.assignments[0]?.users.name,
+  }));
 }
 
 export async function findTicketById(id: number): Promise<Ticket | null> {
-  const result = await pool.query(
-    `
-    SELECT
-      t.id,
-      t.title,
-      t.description,
-      LOWER(t.priority) AS priority,
-      LOWER(REPLACE(t.status, '_', '-')) AS status,
-      u.name AS assignee
-    FROM tickets t
-    LEFT JOIN assignments a
-      ON t.id = a.ticket_id
-    LEFT JOIN users u
-      ON a.user_id = u.id
-    WHERE t.id = $1
-    `,
-    [id],
-  );
+  const ticket = await prisma.tickets.findUnique({
+    where: {
+      id: id,
+    },
+    include: {
+      assignments: {
+        include: {
+          users: true,
+        },
+      },
+    },
+  });
 
-  return result.rows[0] ?? null;
+  if (!ticket) {
+    return null;
+  }
+
+  return {
+    id: ticket.id,
+    title: ticket.title,
+    description: ticket.description,
+    priority: ticket.priority.toLowerCase() as Ticket["priority"],
+    status: ticket.status.toLowerCase().replace("_", "-") as Ticket["status"],
+    assignee: ticket.assignments[0]?.users.name,
+  };
 }
 
 export async function createTicketInDb(
@@ -60,30 +66,55 @@ export async function createTicketInDb(
   priority: "high" | "medium" | "low",
   assignee?: string,
 ): Promise<Ticket> {
-  const result = await pool.query(
-    `
-    INSERT INTO tickets (
-      customer_id,
-      category_id,
-      title,
-      description,
-      priority,
-      status
-    )
-    VALUES ($1, $2, $3, $4, UPPER($5), 'OPEN')
-    RETURNING
-      id,
-      title,
-      description,
-      LOWER(priority) AS priority,
-      LOWER(REPLACE(status, '_', '-')) AS status
-    `,
-    [customerId, categoryId, title, description, priority],
-  );
+  const ticket = await prisma.tickets.create({
+    data: {
+      customer_id: customerId,
+      category_id: categoryId,
+      title: title,
+      description: description,
+      priority: priority.toUpperCase(),
+    },
+  });
+
+  if (assignee) {
+    const user = await prisma.users.findFirst({
+      where: {
+        name: assignee,
+      },
+    });
+
+    if (user) {
+      await prisma.assignments.create({
+        data: {
+          ticket_id: ticket.id,
+          user_id: user.id,
+        },
+      });
+    }
+  }
+
+  const createdTicket = await prisma.tickets.findUnique({
+    where: {
+      id: ticket.id,
+    },
+    include: {
+      assignments: {
+        include: {
+          users: true,
+        },
+      },
+    },
+  });
 
   return {
-    ...result.rows[0],
-    assignee,
+    id: createdTicket!.id,
+    title: createdTicket!.title,
+    description: createdTicket!.description,
+    priority: createdTicket!.priority.toLowerCase() as Ticket["priority"],
+    status: createdTicket!.status
+      .toLowerCase()
+      .replace("_", "-") as Ticket["status"],
+    assignee: createdTicket!.assignments[0]?.users.name,
   };
 }
 
@@ -91,65 +122,118 @@ export async function updateTicketStatusInDb(
   id: number,
   status: "open" | "in-progress" | "resolved",
 ): Promise<Ticket | null> {
-  const result = await pool.query(
-    `
-    UPDATE tickets
-    SET
-      status = UPPER(REPLACE($2, '-', '_')),
-      updated_at = CURRENT_TIMESTAMP
-    WHERE id = $1
-    RETURNING
-      id,
-      title,
-      description,
-      LOWER(priority) AS priority,
-      LOWER(REPLACE(status, '_', '-')) AS status
-    `,
-    [id, status],
-  );
-  return result.rows[0] ?? null;
+  try {
+    const ticket = await prisma.tickets.update({
+      where: {
+        id: id,
+      },
+      data: {
+        status: status.toUpperCase().replace("-", "_"),
+        updated_at: new Date(),
+      },
+      include: {
+        assignments: {
+          include: {
+            users: true,
+          },
+        },
+      },
+    });
+
+    return {
+      id: ticket.id,
+      title: ticket.title,
+      description: ticket.description,
+      priority: ticket.priority.toLowerCase() as Ticket["priority"],
+      status: ticket.status.toLowerCase().replace("_", "-") as Ticket["status"],
+      assignee: ticket.assignments[0]?.users.name,
+    };
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2025"
+    ) {
+      return null;
+    }
+
+    throw error;
+  }
 }
 
 export async function assignTicketInDb(
   ticketId: number,
   assignee: string,
 ): Promise<Ticket | null> {
-  const result = await pool.query(
-    `
-    UPDATE assignments
-    SET user_id = (
-      SELECT id
-      FROM users
-      WHERE name = $2
-    )
-    WHERE ticket_id = $1
-    RETURNING ticket_id
-    `,
-    [ticketId, assignee],
-  );
-  if (result.rowCount === 0) {
+  const ticket = await prisma.tickets.findUnique({
+    where: {
+      id: ticketId,
+    },
+  });
+
+  if (!ticket) {
     return null;
   }
+
+  const user = await prisma.users.findFirst({
+    where: {
+      name: assignee,
+    },
+  });
+
+  if (!user) {
+    return null;
+  }
+
+  const assignment = await prisma.assignments.findFirst({
+    where: {
+      ticket_id: ticketId,
+    },
+  });
+
+  if (assignment) {
+    await prisma.assignments.update({
+      where: {
+        id: assignment.id,
+      },
+      data: {
+        user_id: user.id,
+      },
+    });
+  } else {
+    await prisma.assignments.create({
+      data: {
+        ticket_id: ticketId,
+        user_id: user.id,
+      },
+    });
+  }
+
   return findTicketById(ticketId);
 }
 
 export async function deleteTicketInDb(id: number): Promise<Ticket | null> {
-  const result = await pool.query(
-    `
-    DELETE FROM tickets
-    WHERE id = $1
-    RETURNING
-      id,
-      title,
-      description,
-      LOWER(priority) AS priority,
-      LOWER(REPLACE(status, '_', '-')) AS status
-    `,
-    [id],
-  );
-  return result.rows[0] ?? null;
-}
+  try {
+    const ticket = await prisma.tickets.delete({
+      where: {
+        id: id,
+      },
+    });
 
-// findAllTickets().then((tickets) => {
-//   console.log(tickets);
-// });
+    return {
+      id: ticket.id,
+      title: ticket.title,
+      description: ticket.description,
+      priority: ticket.priority.toLowerCase() as Ticket["priority"],
+      status: ticket.status.toLowerCase().replace("_", "-") as Ticket["status"],
+    };
+  } catch (error) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2025"
+    ) {
+      return null;
+    }
+
+    throw error;
+  }
+}

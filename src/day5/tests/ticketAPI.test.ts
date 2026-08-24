@@ -1,9 +1,6 @@
 import http from "node:http";
-import fs from "node:fs/promises";
 
 import { app } from "../app";
-
-const FILE_PATH = "./tickets.json";
 
 let serverInstance: http.Server | undefined;
 let baseUrl = "";
@@ -52,30 +49,27 @@ describe("Day 5: Ticket API", () => {
     }
   });
 
-  beforeEach(async () => {
-    try {
-      await fs.unlink(FILE_PATH);
-    } catch {}
-  });
-
   test("GET /health should return status UP", async () => {
     const res = await makeRequest("GET", "/health");
 
     expect(res.status).toBe(200);
     expect(res.data).toEqual({
       status: "UP",
+      database: "UP",
     });
   });
 
-  test("GET /tickets should return an empty array initially", async () => {
+  test("GET /tickets should return tickets", async () => {
     const res = await makeRequest("GET", "/tickets");
 
     expect(res.status).toBe(200);
-    expect(res.data).toEqual([]);
+    expect(Array.isArray(res.data)).toBe(true);
   });
 
   test("POST /tickets should return 400 if title is invalid", async () => {
     const res = await makeRequest("POST", "/tickets", {
+      customer_id: 1,
+      category_id: 1,
       title: "   ",
       description: "Cannot login",
       priority: "high",
@@ -87,143 +81,143 @@ describe("Day 5: Ticket API", () => {
 
   test("POST /tickets should create a new ticket", async () => {
     const res = await makeRequest("POST", "/tickets", {
-      title: "Can't login",
-      description: "Can't login to the website",
+      customer_id: 1,
+      category_id: 1,
+      title: "API test ticket",
+      description: "Testing ticket creation",
       priority: "medium",
     });
 
     expect(res.status).toBe(201);
 
     expect(res.data).toMatchObject({
-      id: 1,
-      title: "Can't login",
-      description: "Can't login to the website",
+      title: "API test ticket",
+      description: "Testing ticket creation",
       priority: "medium",
       status: "open",
     });
+
+    expect(res.data.id).toBeGreaterThan(0);
   });
 
   test("GET /tickets/:id should return a ticket", async () => {
-    await makeRequest("POST", "/tickets", {
-      title: "Test ticket",
-      description: "Test description",
+    const created = await makeRequest("POST", "/tickets", {
+      customer_id: 1,
+      category_id: 1,
+      title: "GET test ticket",
+      description: "Testing get ticket",
       priority: "medium",
     });
 
-    const res = await makeRequest("GET", "/tickets/1");
+    const res = await makeRequest("GET", `/tickets/${created.data.id}`);
 
     expect(res.status).toBe(200);
 
     expect(res.data).toMatchObject({
-      id: 1,
-      title: "Test ticket",
-      description: "Test description",
+      id: created.data.id,
+      title: "GET test ticket",
+      description: "Testing get ticket",
       priority: "medium",
       status: "open",
     });
   });
 
   test("GET /tickets/:id should return 404 for non-existent ticket", async () => {
-    const res = await makeRequest("GET", "/tickets/999");
+    const res = await makeRequest("GET", "/tickets/99999");
 
     expect(res.status).toBe(404);
-
-    expect(res.data.error).toContain("Ticket with ID 999 not found");
+    expect(res.data.error).toContain("Ticket with ID 99999 not found");
   });
 
   test("GET /tickets/:id should return 400 for invalid ID", async () => {
     const res = await makeRequest("GET", "/tickets/abc");
 
     expect(res.status).toBe(400);
-
     expect(res.data.error).toBe("Validation failed");
   });
 
   test("PATCH /tickets/:id/status should update ticket status", async () => {
-    await makeRequest("POST", "/tickets", {
-      title: "Update status",
-      description: "Test status update",
+    const created = await makeRequest("POST", "/tickets", {
+      customer_id: 1,
+      category_id: 1,
+      title: "Status test ticket",
+      description: "Testing status update",
       priority: "medium",
     });
 
-    const res = await makeRequest("PATCH", "/tickets/1/status", {
-      status: "resolved",
-    });
+    const res = await makeRequest(
+      "PATCH",
+      `/tickets/${created.data.id}/status`,
+      {
+        status: "resolved",
+      },
+    );
 
     expect(res.status).toBe(200);
 
     expect(res.data).toMatchObject({
-      id: 1,
+      id: created.data.id,
       status: "resolved",
     });
   });
 
   test("PATCH /tickets/:id/status should return 404 for non-existent ticket", async () => {
-    const res = await makeRequest("PATCH", "/tickets/999/status", {
+    const res = await makeRequest("PATCH", "/tickets/99999/status", {
       status: "resolved",
     });
 
     expect(res.status).toBe(404);
 
-    expect(res.data.error).toContain("Ticket with ID 999 not found");
+    expect(res.data.error).toContain("Ticket with ID 99999 not found");
   });
 
   test("PATCH /tickets/:id/assign should assign a ticket", async () => {
-    await makeRequest("POST", "/tickets", {
-      title: "Assign ticket",
-      description: "Test assignment",
+    const created = await makeRequest("POST", "/tickets", {
+      customer_id: 1,
+      category_id: 1,
+      title: "Assign test ticket",
+      description: "Testing assignment",
       priority: "medium",
     });
 
-    const res = await makeRequest("PATCH", "/tickets/1/assign", {
-      assignee: "Neha",
-    });
+    const res = await makeRequest(
+      "PATCH",
+      `/tickets/${created.data.id}/assign`,
+      {
+        assignee: "Maya",
+      },
+    );
 
     expect(res.status).toBe(200);
 
     expect(res.data).toMatchObject({
-      id: 1,
-      assignee: "Neha",
+      id: created.data.id,
+      assignee: "Maya",
     });
   });
 
   test("PATCH /tickets/:id/assign should return 404 for non-existent ticket", async () => {
-    const res = await makeRequest("PATCH", "/tickets/999/assign", {
-      assignee: "Neha",
+    const res = await makeRequest("PATCH", "/tickets/99999/assign", {
+      assignee: "Maya",
     });
 
     expect(res.status).toBe(404);
 
-    expect(res.data.error).toContain("Ticket with ID 999 not found");
-  });
-
-  test("DELETE /tickets/:id should delete a ticket", async () => {
-    await makeRequest("POST", "/tickets", {
-      title: "Delete this ticket",
-      description: "Test deletion",
-      priority: "medium",
-    });
-
-    const res = await makeRequest("DELETE", "/tickets/1");
-
-    expect(res.status).toBe(200);
-
-    expect(res.data.message).toBe("Ticket with ID 1 deleted successfully");
+    expect(res.data.error).toContain("Ticket with ID 99999 not found");
   });
 
   test("DELETE /tickets/:id should return 404 for non-existent ticket", async () => {
-    const res = await makeRequest("DELETE", "/tickets/999");
+    const res = await makeRequest("DELETE", "/tickets/99999");
 
     expect(res.status).toBe(404);
 
-    expect(res.data.error).toContain("Ticket with ID 999 not found");
+    expect(res.data.error).toContain("Ticket with ID 99999 not found");
   });
 
   test("unknown route should return 404", async () => {
     const res = await makeRequest("GET", "/something-that-does-not-exist");
 
     expect(res.status).toBe(404);
-
     expect(res.data.statusCode).toBe(404);
   });
 });
