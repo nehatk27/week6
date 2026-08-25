@@ -1,5 +1,6 @@
 import prisma from "../db/prisma";
 import { Prisma } from "../../generated/prisma/client";
+import type { TicketQuery } from "../services/ticketServices";
 export interface Ticket {
   id: number;
   title: string;
@@ -9,8 +10,70 @@ export interface Ticket {
   assignee?: string;
 }
 
-export async function findAllTickets(): Promise<Ticket[]> {
+interface TicketListResult {
+  tickets: Ticket[];
+  total: number;
+  totalPages: number;
+}
+
+export async function findAllTickets(
+  query: TicketQuery,
+): Promise<TicketListResult> {
+  const where: Prisma.ticketsWhereInput = {};
+  if (query.status) {
+    where.status = query.status.toUpperCase().replace("-", "_");
+  }
+  if (query.priority) {
+    where.priority = query.priority.toUpperCase();
+  }
+  if (query.assignee) {
+    where.assignments = {
+      some: {
+        users: {
+          name: query.assignee,
+        },
+      },
+    };
+  }
+  if (query.search) {
+    where.OR = [
+      {
+        title: {
+          contains: query.search,
+          mode: "insensitive",
+        },
+      },
+      {
+        description: {
+          contains: query.search,
+          mode: "insensitive",
+        },
+      },
+    ];
+  }
+
+  let orderBy: Prisma.ticketsOrderByWithRelationInput = {
+    created_at: "desc",
+  };
+  if (query.sortField) {
+    orderBy = {
+      [query.sortField]: query.sortDirection ?? "asc",
+    };
+  }
+
+  const skip = (query.page - 1) * query.pageSize;
+  const take = query.pageSize;
+
+  const total = await prisma.tickets.count({
+    where,
+  });
+  const totalPages = Math.ceil(total / query.pageSize);
+
   const tickets = await prisma.tickets.findMany({
+    where,
+    skip,
+    take,
+    orderBy,
     include: {
       assignments: {
         include: {
@@ -20,14 +83,18 @@ export async function findAllTickets(): Promise<Ticket[]> {
     },
   });
 
-  return tickets.map((ticket) => ({
-    id: ticket.id,
-    title: ticket.title,
-    description: ticket.description,
-    priority: ticket.priority.toLowerCase() as Ticket["priority"],
-    status: ticket.status.toLowerCase().replace("_", "-") as Ticket["status"],
-    assignee: ticket.assignments[0]?.users.name,
-  }));
+  return {
+    tickets: tickets.map((ticket) => ({
+      id: ticket.id,
+      title: ticket.title,
+      description: ticket.description,
+      priority: ticket.priority.toLowerCase() as Ticket["priority"],
+      status: ticket.status.toLowerCase().replace("_", "-") as Ticket["status"],
+      assignee: ticket.assignments[0]?.users.name,
+    })),
+    total,
+    totalPages,
+  };
 }
 
 export async function findTicketById(id: number): Promise<Ticket | null> {

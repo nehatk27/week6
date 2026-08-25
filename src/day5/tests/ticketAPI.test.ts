@@ -63,7 +63,14 @@ describe("Day 5: Ticket API", () => {
     const res = await makeRequest("GET", "/tickets");
 
     expect(res.status).toBe(200);
-    expect(Array.isArray(res.data)).toBe(true);
+    expect(Array.isArray(res.data.data)).toBe(true);
+    expect(res.data.pagination).toMatchObject({
+      page: 1,
+      pageSize: 10,
+    });
+
+    expect(typeof res.data.pagination.total).toBe("number");
+    expect(typeof res.data.pagination.totalPages).toBe("number");
   });
 
   test("POST /tickets should return 400 if title is invalid", async () => {

@@ -8,6 +8,17 @@ import {
   type Ticket,
 } from "../repositories/ticketRepository";
 
+export interface TicketQuery {
+  page: number;
+  pageSize: number;
+  status?: "open" | "in-progress" | "resolved";
+  priority?: "high" | "medium" | "low";
+  assignee?: string;
+  search?: string;
+  sortField?: string;
+  sortDirection?: "asc" | "desc";
+}
+
 export async function createTicket(
   customer_id: number,
   category_id: number,
@@ -26,9 +37,13 @@ export async function createTicket(
   );
 }
 
-export async function listTickets(): Promise<Ticket[]> {
-  const tickets = await findAllTickets();
-  return tickets;
+export async function listTickets(query: TicketQuery) {
+  const result = await findAllTickets(query);
+  return {
+    tickets: result.tickets,
+    total: result.total,
+    totalPages: result.totalPages,
+  };
 }
 
 export async function getTicketById(id: number): Promise<Ticket> {

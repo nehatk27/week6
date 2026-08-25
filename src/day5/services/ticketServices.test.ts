@@ -36,9 +36,14 @@ describe("Ticket Service", () => {
       "high",
     );
 
-    const tickets = await listTickets();
+    const result = await listTickets({
+      page: 1,
+      pageSize: 10,
+    });
 
-    expect(tickets.some((ticket) => ticket.id === createdTicket.id)).toBe(true);
+    expect(
+      result.tickets.some((ticket) => ticket.id === createdTicket.id),
+    ).toBe(true);
   });
 
   test("should get a ticket by ID", async () => {
