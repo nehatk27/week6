@@ -1,4 +1,4 @@
-import prisma from "../db/prisma";
+import prisma from "../db/dbClient";
 import { Prisma } from "../../generated/prisma/client";
 import type { TicketQuery } from "../services/ticketServices";
 export interface Ticket {

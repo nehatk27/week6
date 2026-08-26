@@ -7,7 +7,18 @@ import {
   deleteTicket,
 } from "./ticketServices";
 
+import { resetTestDatabase } from "../tests/testUtils";
+import prismaTest from "../db/prismaTest";
+
 describe("Ticket Service", () => {
+  beforeEach(async () => {
+    await resetTestDatabase();
+  });
+
+  afterAll(async () => {
+    await prismaTest.$disconnect();
+  });
+
   test("should create a ticket", async () => {
     const ticket = await createTicket(
       1,

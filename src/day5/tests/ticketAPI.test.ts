@@ -1,6 +1,9 @@
 import http from "node:http";
-
 import { app } from "../app";
+import { resetTestDatabase } from "./testUtils";
+import prismaTest from "../db/prismaTest";
+
+import * as ticketRepository from "../repositories/ticketRepository";
 
 let serverInstance: http.Server | undefined;
 let baseUrl = "";
@@ -29,6 +32,10 @@ async function makeRequest(
 }
 
 describe("Day 5: Ticket API", () => {
+  beforeEach(async () => {
+    await resetTestDatabase();
+  });
+
   beforeAll((done) => {
     serverInstance = app.listen(0, () => {
       const address = serverInstance?.address();
@@ -41,12 +48,22 @@ describe("Day 5: Ticket API", () => {
     });
   });
 
-  afterAll((done) => {
-    if (serverInstance) {
-      serverInstance.close(done);
-    } else {
-      done();
-    }
+  afterAll(async () => {
+    await new Promise<void>((resolve, reject) => {
+      if (serverInstance) {
+        serverInstance.close((error) => {
+          if (error) {
+            reject(error);
+          } else {
+            resolve();
+          }
+        });
+      } else {
+        resolve();
+      }
+    });
+
+    await prismaTest.$disconnect();
   });
 
   test("GET /health should return status UP", async () => {
@@ -219,6 +236,41 @@ describe("Day 5: Ticket API", () => {
     expect(res.status).toBe(404);
 
     expect(res.data.error).toContain("Ticket with ID 99999 not found");
+  });
+
+  test("GET /tickets should filter by priority", async () => {
+    await makeRequest("POST", "/tickets", {
+      customer_id: 1,
+      category_id: 1,
+      title: "High priority ticket",
+      description: "High priority test",
+      priority: "high",
+    });
+
+    await makeRequest("POST", "/tickets", {
+      cutsomer_id: 1,
+      category_id: 1,
+      title: "Low priority ticket",
+      description: "Low priority test",
+      priority: "low",
+    });
+
+    const res = await makeRequest("GET", "/tickets?priority=high");
+
+    expect(res.status).toBe(200);
+    expect(res.data.data.length).toBe(1);
+    expect(res.data.data[0].priority).toBe("high");
+  });
+
+  test("GET /tickets should return 500 when database fails", async () => {
+    jest
+      .spyOn(ticketRepository, "findAllTickets")
+      .mockRejectedValueOnce(new Error("Database connection failed"));
+
+    const res = await makeRequest("GET", "/tickets");
+
+    expect(res.status).toBe(500);
+    expect(res.data.statusCode).toBe(500);
   });
 
   test("unknown route should return 404", async () => {

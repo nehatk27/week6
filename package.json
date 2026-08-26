@@ -7,7 +7,7 @@
     "start": "node",
     "dev": "tsx",
     "build": "tsc",
-    "test": "jest --verbose"
+    "test": "NODE_ENV=test jest --verbose --runInBand"
   },
   "keywords": [],
   "author": "",
