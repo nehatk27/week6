@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { registerUser } from "../services/authService";
+import { registerUser, loginUser } from "../services/authService";
 
 export async function registerController(
   req: Request,
@@ -34,6 +34,39 @@ export async function registerController(
       res.status(409).json({
         error: "Email already registered",
         statusCode: 409,
+      });
+      return;
+    }
+    throw error;
+  }
+}
+
+export async function loginController(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const { email, password } = req.body;
+
+  if (
+    typeof email !== "string" ||
+    email.trim() === "" ||
+    typeof password !== "string" ||
+    password.length < 8
+  ) {
+    res.status(400).json({
+      error: "Validation failed",
+      statusCode: 400,
+    });
+    return;
+  }
+  try {
+    const user = await loginUser(email.trim().toLowerCase(), password);
+    res.status(200).json(user);
+  } catch (error) {
+    if (error instanceof Error && error.message === "INVALID_CREDENTIALS") {
+      res.status(401).json({
+        error: "Invalid email or password",
+        statusCode: 401,
       });
       return;
     }

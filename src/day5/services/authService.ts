@@ -3,6 +3,7 @@ import {
   createUserInDb,
   findUserByEmail,
 } from "../repositories/authRepository";
+import { generateAccessToken } from "../utils/jwt";
 
 export async function registerUser(
   name: string,
@@ -24,5 +25,32 @@ export async function registerUser(
     email: user.email,
     role: user.role,
     created_at: user.created_at,
+  };
+}
+
+export async function loginUser(email: string, password: string) {
+  const user = await findUserByEmail(email);
+  if (!user) {
+    throw new Error("INVALID_CREDENTIALS");
+  }
+
+  const isPasswordValid = await bcrypt.compare(password, user.password_hash);
+
+  if (!isPasswordValid) {
+    throw new Error("INVALID_CREDENTIALS");
+  }
+  const token = generateAccessToken({
+    userId: user.id,
+    email: user.email,
+    role: user.role,
+  });
+
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    created_at: user.created_at,
+    token: token,
   };
 }

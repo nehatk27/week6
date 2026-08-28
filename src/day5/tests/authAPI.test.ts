@@ -119,4 +119,41 @@ describe("auth API tests", () => {
     expect(res2.status).toBe(409);
     expect(res2.data.error).toBe("Email already registered");
   });
+
+  test("POST /auth/login should login with valid credentials", async () => {
+    const res = await makeRequest("POST", "/auth/login", {
+      email: "maya@test.com",
+      password: "TestPassword123",
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.data).toMatchObject({
+      name: "Maya",
+      email: "maya@test.com",
+      role: "AGENT",
+    });
+    expect(typeof res.data.token).toBe("string");
+    expect(res.data.password).toBeUndefined();
+    expect(res.data.password_hash).toBeUndefined();
+  });
+
+  test("POST /auth/login should return 401 for wrong password", async () => {
+    const res = await makeRequest("POST", "/auth/login", {
+      email: "maya@test.com",
+      password: "TestWrongPassword123",
+    });
+
+    expect(res.status).toBe(401);
+    expect(res.data.error).toBe("Invalid email or password");
+  });
+
+  test("POST /auth/login should return 401 for non-existent email", async () => {
+    const res = await makeRequest("POST", "/auth/login", {
+      email: "wrong@test.com",
+      password: "TestPassword123",
+    });
+
+    expect(res.status).toBe(401);
+    expect(res.data.error).toBe("Invalid email or password");
+  });
 });
