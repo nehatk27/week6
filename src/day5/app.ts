@@ -1,5 +1,6 @@
 import express from "express";
 import ticketRoutes from "./routes/ticketRoutes";
+import authRoutes from "./routes/authRoutes";
 import { logger } from "./middleware/logger";
 import { notFound } from "./middleware/notFound";
 import { errorHandler } from "./middleware/errorHandler";
@@ -26,5 +27,6 @@ app.get("/health", async (_req, res) => {
 });
 
 app.use(ticketRoutes);
+app.use("/auth",authRoutes);
 app.use(notFound);
 app.use(errorHandler);

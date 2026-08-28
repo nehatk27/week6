@@ -1,4 +1,5 @@
 import prismaTest from "../db/prismaTest";
+import bcrypt from "bcryptjs";
 
 export async function resetTestDatabase() {
   await prismaTest.assignments.deleteMany();
@@ -25,11 +26,13 @@ export async function resetTestDatabase() {
     },
   });
 
+  const passwordHash = await bcrypt.hash("TestPassword123", 12);
   await prismaTest.users.create({
     data: {
       id: 1,
       name: "Maya",
       email: "maya@test.com",
+      password_hash: passwordHash,
       role: "AGENT",
     },
   });
