@@ -1,5 +1,9 @@
 import type { Request, Response } from "express";
-import { registerUser, loginUser } from "../services/authService";
+import {
+  registerUser,
+  loginUser,
+  getCurrentUser,
+} from "../services/authService";
 
 export async function registerController(
   req: Request,
@@ -72,4 +76,20 @@ export async function loginController(
     }
     throw error;
   }
+}
+
+export async function getCurrentUserController(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  if (!req.user) {
+    res.status(401).json({
+      error: "Unauthorized",
+      statusCode: 401,
+    });
+    return;
+  }
+
+  const currentUser = await getCurrentUser(req.user.userId);
+  res.status(200).json(currentUser);
 }

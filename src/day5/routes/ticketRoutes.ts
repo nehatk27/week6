@@ -8,14 +8,15 @@ import {
   assignTicketController,
   deleteTicketController,
 } from "../controllers/ticketController";
+import { authenticate } from "../middleware/auth.middleware";
 
 const router = Router();
 
-router.post("/tickets", createTicketController);
-router.get("/tickets", listTicketsController);
-router.get("/tickets/:id", getTicketByIdController);
-router.patch("/tickets/:id/status", updateTicketStatusController);
-router.patch("/tickets/:id/assign", assignTicketController);
-router.delete("/tickets/:id", deleteTicketController);
+router.post("/tickets", authenticate, createTicketController);
+router.get("/tickets", authenticate, listTicketsController);
+router.get("/tickets/:id", authenticate, getTicketByIdController);
+router.patch("/tickets/:id/status", authenticate, updateTicketStatusController);
+router.patch("/tickets/:id/assign", authenticate, assignTicketController);
+router.delete("/tickets/:id", authenticate, deleteTicketController);
 
 export default router;

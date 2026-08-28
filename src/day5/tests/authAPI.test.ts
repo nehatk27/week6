@@ -10,14 +10,20 @@ async function makeRequest(
   method: string,
   url: string,
   body?: unknown,
+  token?: string,
 ): Promise<{ status: number; data: any }> {
+  const headers: Record<string, string> = {};
+
+  if (body) {
+    headers["Content-Type"] = "application/json";
+  }
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
   const response = await fetch(`${baseUrl}${url}`, {
     method,
-    headers: body
-      ? {
-          "Content-Type": "application/json",
-        }
-      : undefined,
+    headers,
     body: body ? JSON.stringify(body) : undefined,
   });
 
@@ -155,5 +161,32 @@ describe("auth API tests", () => {
 
     expect(res.status).toBe(401);
     expect(res.data.error).toBe("Invalid email or password");
+  });
+
+  test("GET /auth/me should return 401 without authentication", async () => {
+    const res = await makeRequest("GET", "/auth/me");
+
+    expect(res.status).toBe(401);
+    expect(res.data.error).toBe("Unauthorized");
+  });
+
+  test("GET /auth/me should return the current user", async () => {
+    const loginRes = await makeRequest("POST", "/auth/login", {
+      email: "maya@test.com",
+      password: "TestPassword123",
+    });
+    expect(loginRes.status).toBe(200);
+    const token = loginRes.data.token;
+
+    const res = await makeRequest("GET", "/auth/me", undefined, token);
+
+    expect(res.status).toBe(200);
+    expect(res.data).toMatchObject({
+      name: "Maya",
+      email: "maya@test.com",
+      role: "AGENT",
+    });
+    expect(res.data.password).toBeUndefined();
+    expect(res.data.password_hash).toBeUndefined();
   });
 });

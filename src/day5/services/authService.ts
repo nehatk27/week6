@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import {
   createUserInDb,
   findUserByEmail,
+  findUserById,
 } from "../repositories/authRepository";
 import { generateAccessToken } from "../utils/jwt";
 
@@ -52,5 +53,19 @@ export async function loginUser(email: string, password: string) {
     role: user.role,
     created_at: user.created_at,
     token: token,
+  };
+}
+
+export async function getCurrentUser(userId: number) {
+  const user = await findUserById(userId);
+  if (!user) {
+    throw new Error("USER_NOT_EXISTS");
+  }
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    created_at: user.created_at,
   };
 }

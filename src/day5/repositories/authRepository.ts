@@ -22,3 +22,11 @@ export async function createUserInDb(
     },
   });
 }
+
+export async function findUserById(id: number) {
+  return db.users.findUnique({
+    where: {
+      id: id,
+    },
+  });
+}
