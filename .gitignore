@@ -1,3 +1,9 @@
 node_modules/
 dist/
-package-lock.json
+.env
+/src/generated/prisma
+
+.agents/
+.claude/
+.windsurf/
+skills-lock.json
