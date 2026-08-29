@@ -1,9 +1,10 @@
-import type { JwtPayload } from "jsonwebtoken";
+// import type { JwtPayload } from "jsonwebtoken";
+import type { AuthenticatedUser } from "./auth";
 
 declare global {
   namespace Express {
     interface Request {
-      user?: JwtPayload & { userId: number; email: string; role: string };
+      user?: AuthenticatedUser;
     }
   }
 }

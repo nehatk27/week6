@@ -9,6 +9,19 @@ import {
 
 import { resetTestDatabase } from "../tests/testUtils";
 import prismaTest from "../db/prismaTest";
+import { AuthenticatedUser } from "../types/auth";
+
+const customerUser: AuthenticatedUser = {
+  userId: 3,
+  email: "testemail@test.com",
+  role: "CUSTOMER",
+};
+
+const adminUser: AuthenticatedUser = {
+  userId: 4,
+  email: "testemail@test.com",
+  role: "ADMIN",
+};
 
 describe("Ticket Service", () => {
   beforeEach(async () => {
@@ -21,7 +34,7 @@ describe("Ticket Service", () => {
 
   test("should create a ticket", async () => {
     const ticket = await createTicket(
-      1,
+      customerUser,
       1,
       "Login issue",
       "Unable to login",
@@ -40,17 +53,20 @@ describe("Ticket Service", () => {
 
   test("should list tickets", async () => {
     const createdTicket = await createTicket(
-      1,
+      customerUser,
       1,
       "Login issue",
       "Unable to login",
       "high",
     );
 
-    const result = await listTickets({
-      page: 1,
-      pageSize: 10,
-    });
+    const result = await listTickets(
+      {
+        page: 1,
+        pageSize: 10,
+      },
+      adminUser,
+    );
 
     expect(
       result.tickets.some((ticket) => ticket.id === createdTicket.id),
@@ -59,14 +75,14 @@ describe("Ticket Service", () => {
 
   test("should get a ticket by ID", async () => {
     const createdTicket = await createTicket(
-      1,
+      customerUser,
       1,
       "Login issue",
       "Unable to login",
       "high",
     );
 
-    const ticket = await getTicketById(createdTicket.id);
+    const ticket = await getTicketById(createdTicket.id, adminUser);
 
     expect(ticket.id).toBe(createdTicket.id);
     expect(ticket.title).toBe("Login issue");
@@ -74,7 +90,7 @@ describe("Ticket Service", () => {
 
   test("should update ticket status by ID", async () => {
     const createdTicket = await createTicket(
-      1,
+      customerUser,
       1,
       "Login issue",
       "Unable to login",
@@ -84,6 +100,7 @@ describe("Ticket Service", () => {
     const updatedTicket = await updateTicketStatus(
       createdTicket.id,
       "resolved",
+      adminUser,
     );
 
     expect(updatedTicket.id).toBe(createdTicket.id);
@@ -92,7 +109,7 @@ describe("Ticket Service", () => {
 
   test("should assign a ticket", async () => {
     const createdTicket = await createTicket(
-      1,
+      customerUser,
       1,
       "Login issue",
       "Unable to login",
@@ -106,15 +123,15 @@ describe("Ticket Service", () => {
   });
 
   test("should throw an error when ticket ID does not exist", async () => {
-    await expect(getTicketById(999)).rejects.toThrow(
+    await expect(getTicketById(999, adminUser)).rejects.toThrow(
       "Ticket with ID 999 not found",
     );
   });
 
   test("should throw an error when updating a non-existent ticket", async () => {
-    await expect(updateTicketStatus(999, "resolved")).rejects.toThrow(
-      "Ticket with ID 999 not found",
-    );
+    await expect(
+      updateTicketStatus(999, "resolved", adminUser),
+    ).rejects.toThrow("Ticket with ID 999 not found");
   });
 
   test("should throw an error when assigning a non-existent ticket", async () => {

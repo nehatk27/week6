@@ -18,22 +18,55 @@ export async function resetTestDatabase() {
     },
   });
 
-  await prismaTest.customers.create({
-    data: {
-      id: 1,
-      name: "Test Customer",
-      email: "customertest@gmail.com",
-    },
+  const passwordHash = await bcrypt.hash("TestPassword123", 12);
+
+  await prismaTest.users.createMany({
+    data: [
+      {
+        id: 1,
+        name: "Maya",
+        email: "maya@test.com",
+        password_hash: passwordHash,
+        role: "AGENT",
+      },
+      {
+        id: 2,
+        name: "Admin",
+        email: "admin@test.com",
+        password_hash: passwordHash,
+        role: "ADMIN",
+      },
+      {
+        id: 3,
+        name: "Test Customer",
+        email: "customer@test.com",
+        password_hash: passwordHash,
+        role: "CUSTOMER",
+      },
+      {
+        id: 4,
+        name: "Second Customer",
+        email: "customer2@test.com",
+        password_hash: passwordHash,
+        role: "CUSTOMER",
+      },
+    ],
   });
 
-  const passwordHash = await bcrypt.hash("TestPassword123", 12);
-  await prismaTest.users.create({
-    data: {
-      id: 1,
-      name: "Maya",
-      email: "maya@test.com",
-      password_hash: passwordHash,
-      role: "AGENT",
-    },
+  await prismaTest.customers.createMany({
+    data: [
+      {
+        id: 1,
+        user_id: 3,
+        name: "Test Customer",
+        email: "customer@test.com",
+      },
+      {
+        id: 2,
+        user_id: 4,
+        name: "Second Customer",
+        email: "customer2@test.com",
+      },
+    ],
   });
 }

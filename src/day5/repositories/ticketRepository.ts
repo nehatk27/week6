@@ -1,6 +1,7 @@
 import prisma from "../db/dbClient";
 import { Prisma } from "../../generated/prisma/client";
 import type { TicketQuery } from "../services/ticketServices";
+import type { AuthenticatedUser } from "../types/auth";
 export interface Ticket {
   id: number;
   title: string;
@@ -16,40 +17,99 @@ interface TicketListResult {
   totalPages: number;
 }
 
+export async function getTicketFromDb(id: number): Promise<Ticket | null> {
+  const ticket = await prisma.tickets.findUnique({
+    where: {
+      id,
+    },
+    include: {
+      assignments: {
+        include: {
+          users: true,
+        },
+      },
+    },
+  });
+
+  if (!ticket) {
+    return null;
+  }
+
+  return {
+    id: ticket.id,
+    title: ticket.title,
+    description: ticket.description,
+    priority: ticket.priority.toLowerCase() as Ticket["priority"],
+    status: ticket.status.toLowerCase().replace("_", "-") as Ticket["status"],
+    assignee: ticket.assignments[0]?.users.name,
+  };
+}
+
 export async function findAllTickets(
   query: TicketQuery,
+  user: AuthenticatedUser,
 ): Promise<TicketListResult> {
-  const where: Prisma.ticketsWhereInput = {};
+  const filters: Prisma.ticketsWhereInput[] = [];
+  const where: Prisma.ticketsWhereInput = {
+    AND: filters,
+  };
+
+  if (user.role === "CUSTOMER") {
+    filters.push({
+      customers: {
+        user_id: user.userId,
+      },
+    });
+  }
+
+  if (user.role === "AGENT") {
+    filters.push({
+      assignments: {
+        some: {
+          user_id: user.userId,
+        },
+      },
+    });
+  }
+
   if (query.status) {
-    where.status = query.status.toUpperCase().replace("-", "_");
+    filters.push({
+      status: query.status.toUpperCase().replace("-", "_"),
+    });
   }
   if (query.priority) {
-    where.priority = query.priority.toUpperCase();
+    filters.push({
+      priority: query.priority.toUpperCase(),
+    });
   }
   if (query.assignee) {
-    where.assignments = {
-      some: {
-        users: {
-          name: query.assignee,
+    filters.push({
+      assignments: {
+        some: {
+          users: {
+            name: query.assignee,
+          },
         },
       },
-    };
+    });
   }
   if (query.search) {
-    where.OR = [
-      {
-        title: {
-          contains: query.search,
-          mode: "insensitive",
+    filters.push({
+      OR: [
+        {
+          title: {
+            contains: query.search,
+            mode: "insensitive",
+          },
         },
-      },
-      {
-        description: {
-          contains: query.search,
-          mode: "insensitive",
+        {
+          description: {
+            contains: query.search,
+            mode: "insensitive",
+          },
         },
-      },
-    ];
+      ],
+    });
   }
 
   let orderBy: Prisma.ticketsOrderByWithRelationInput = {
@@ -94,34 +154,6 @@ export async function findAllTickets(
     })),
     total,
     totalPages,
-  };
-}
-
-export async function findTicketById(id: number): Promise<Ticket | null> {
-  const ticket = await prisma.tickets.findUnique({
-    where: {
-      id: id,
-    },
-    include: {
-      assignments: {
-        include: {
-          users: true,
-        },
-      },
-    },
-  });
-
-  if (!ticket) {
-    return null;
-  }
-
-  return {
-    id: ticket.id,
-    title: ticket.title,
-    description: ticket.description,
-    priority: ticket.priority.toLowerCase() as Ticket["priority"],
-    status: ticket.status.toLowerCase().replace("_", "-") as Ticket["status"],
-    assignee: ticket.assignments[0]?.users.name,
   };
 }
 
@@ -244,6 +276,7 @@ export async function assignTicketInDb(
   const user = await prisma.users.findFirst({
     where: {
       name: assignee,
+      role: "AGENT",
     },
   });
 
@@ -275,7 +308,7 @@ export async function assignTicketInDb(
     });
   }
 
-  return findTicketById(ticketId);
+  return getTicketFromDb(ticketId);
 }
 
 export async function deleteTicketInDb(id: number): Promise<Ticket | null> {
@@ -303,4 +336,24 @@ export async function deleteTicketInDb(id: number): Promise<Ticket | null> {
 
     throw error;
   }
+}
+
+export async function findCustomerByUserId(userId: number) {
+  return prisma.customers.findUnique({
+    where: {
+      user_id: userId,
+    },
+  });
+}
+
+export async function findTicketForAccessCheck(id: number) {
+  return prisma.tickets.findUnique({
+    where: {
+      id: id,
+    },
+    include: {
+      customers: true,
+      assignments: true,
+    },
+  });
 }

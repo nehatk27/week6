@@ -4,6 +4,7 @@ import { resetTestDatabase } from "./testUtils";
 import prismaTest from "../db/prismaTest";
 
 import * as ticketRepository from "../repositories/ticketRepository";
+import { title } from "node:process";
 
 let serverInstance: http.Server | undefined;
 let baseUrl = "";
@@ -37,18 +38,46 @@ async function makeRequest(
   };
 }
 
-async function loginAndGetToken(): Promise<string> {
+async function loginAndGetCustomerToken(): Promise<string> {
+  const res = await makeRequest("POST", "/auth/login", {
+    email: "customer@test.com",
+    password: "TestPassword123",
+  });
+
+  expect(res.status).toBe(200);
+  return res.data.token;
+}
+
+async function loginAndGetSecondCustomerToken(): Promise<string> {
+  const res = await makeRequest("POST", "/auth/login", {
+    email: "customer2@test.com",
+    password: "TestPassword123",
+  });
+  expect(res.status).toBe(200);
+  return res.data.token;
+}
+
+async function loginAndGetAgentToken(): Promise<string> {
   const res = await makeRequest("POST", "/auth/login", {
     email: "maya@test.com",
     password: "TestPassword123",
   });
 
   expect(res.status).toBe(200);
-
   return res.data.token;
 }
 
-describe("Day 5: Ticket API", () => {
+async function loginAndGetAdminToken(): Promise<string> {
+  const res = await makeRequest("POST", "/auth/login", {
+    email: "admin@test.com",
+    password: "TestPassword123",
+  });
+
+  expect(res.status).toBe(200);
+  return res.data.token;
+}
+
+describe("Ticket API tests", () => {
   beforeEach(async () => {
     await resetTestDatabase();
   });
@@ -98,7 +127,7 @@ describe("Day 5: Ticket API", () => {
   });
 
   test("GET /tickets should return tickets", async () => {
-    const token = await loginAndGetToken();
+    const token = await loginAndGetAgentToken();
 
     const res = await makeRequest("GET", "/tickets", undefined, token);
 
@@ -114,7 +143,7 @@ describe("Day 5: Ticket API", () => {
   });
 
   test("POST /tickets should return 400 if title is invalid", async () => {
-    const token = await loginAndGetToken();
+    const token = await loginAndGetCustomerToken();
 
     const res = await makeRequest(
       "POST",
@@ -134,7 +163,7 @@ describe("Day 5: Ticket API", () => {
   });
 
   test("POST /tickets should create a new ticket", async () => {
-    const token = await loginAndGetToken();
+    const token = await loginAndGetCustomerToken();
 
     const res = await makeRequest(
       "POST",
@@ -162,7 +191,7 @@ describe("Day 5: Ticket API", () => {
   });
 
   test("GET /tickets/:id should return a ticket", async () => {
-    const token = await loginAndGetToken();
+    const token = await loginAndGetCustomerToken();
 
     const created = await makeRequest(
       "POST",
@@ -196,7 +225,7 @@ describe("Day 5: Ticket API", () => {
   });
 
   test("GET /tickets/:id should return 404 for non-existent ticket", async () => {
-    const token = await loginAndGetToken();
+    const token = await loginAndGetAgentToken();
 
     const res = await makeRequest("GET", "/tickets/99999", undefined, token);
 
@@ -205,7 +234,7 @@ describe("Day 5: Ticket API", () => {
   });
 
   test("GET /tickets/:id should return 400 for invalid ID", async () => {
-    const token = await loginAndGetToken();
+    const token = await loginAndGetAgentToken();
 
     const res = await makeRequest("GET", "/tickets/abc", undefined, token);
 
@@ -214,7 +243,9 @@ describe("Day 5: Ticket API", () => {
   });
 
   test("PATCH /tickets/:id/status should update ticket status", async () => {
-    const token = await loginAndGetToken();
+    const customerToken = await loginAndGetCustomerToken();
+    const agentToken = await loginAndGetAgentToken();
+    const adminToken = await loginAndGetAdminToken();
 
     const created = await makeRequest(
       "POST",
@@ -226,8 +257,21 @@ describe("Day 5: Ticket API", () => {
         description: "Testing status update",
         priority: "medium",
       },
-      token,
+      customerToken,
     );
+
+    expect(created.status).toBe(201);
+
+    const assigned = await makeRequest(
+      "PATCH",
+      `/tickets/${created.data.id}/assign`,
+      {
+        assignee: "Maya",
+      },
+      adminToken,
+    );
+
+    expect(assigned.status).toBe(200);
 
     const res = await makeRequest(
       "PATCH",
@@ -235,7 +279,7 @@ describe("Day 5: Ticket API", () => {
       {
         status: "resolved",
       },
-      token,
+      agentToken,
     );
 
     expect(res.status).toBe(200);
@@ -247,7 +291,7 @@ describe("Day 5: Ticket API", () => {
   });
 
   test("PATCH /tickets/:id/status should return 404 for non-existent ticket", async () => {
-    const token = await loginAndGetToken();
+    const token = await loginAndGetAgentToken();
 
     const res = await makeRequest(
       "PATCH",
@@ -264,7 +308,8 @@ describe("Day 5: Ticket API", () => {
   });
 
   test("PATCH /tickets/:id/assign should assign a ticket", async () => {
-    const token = await loginAndGetToken();
+    const customerToken = await loginAndGetCustomerToken();
+    const adminToken = await loginAndGetAdminToken();
 
     const created = await makeRequest(
       "POST",
@@ -276,8 +321,10 @@ describe("Day 5: Ticket API", () => {
         description: "Testing assignment",
         priority: "medium",
       },
-      token,
+      customerToken,
     );
+
+    expect(created.status).toBe(201);
 
     const res = await makeRequest(
       "PATCH",
@@ -285,7 +332,7 @@ describe("Day 5: Ticket API", () => {
       {
         assignee: "Maya",
       },
-      token,
+      adminToken,
     );
 
     expect(res.status).toBe(200);
@@ -297,7 +344,7 @@ describe("Day 5: Ticket API", () => {
   });
 
   test("PATCH /tickets/:id/assign should return 404 for non-existent ticket", async () => {
-    const token = await loginAndGetToken();
+    const token = await loginAndGetAdminToken();
 
     const res = await makeRequest(
       "PATCH",
@@ -314,7 +361,7 @@ describe("Day 5: Ticket API", () => {
   });
 
   test("DELETE /tickets/:id should return 404 for non-existent ticket", async () => {
-    const token = await loginAndGetToken();
+    const token = await loginAndGetAdminToken();
 
     const res = await makeRequest("DELETE", "/tickets/99999", undefined, token);
 
@@ -324,7 +371,7 @@ describe("Day 5: Ticket API", () => {
   });
 
   test("GET /tickets should filter by priority", async () => {
-    const token = await loginAndGetToken();
+    const token = await loginAndGetCustomerToken();
 
     await makeRequest(
       "POST",
@@ -365,7 +412,7 @@ describe("Day 5: Ticket API", () => {
   });
 
   test("GET /tickets should return 500 when database fails", async () => {
-    const token = await loginAndGetToken();
+    const token = await loginAndGetAgentToken();
 
     jest
       .spyOn(ticketRepository, "findAllTickets")
@@ -385,11 +432,276 @@ describe("Day 5: Ticket API", () => {
   });
 
   test("GET /tickets should return tickets with authentication", async () => {
-    const token = await loginAndGetToken();
+    const token = await loginAndGetAgentToken();
 
     const res = await makeRequest("GET", "/tickets", undefined, token);
 
     expect(res.status).toBe(200);
+  });
+
+  test("Customer cannot access another customer's ticket", async () => {
+    const customer1Token = await loginAndGetCustomerToken();
+    const customer2Token = await loginAndGetSecondCustomerToken();
+
+    const created = await makeRequest(
+      "POST",
+      "/tickets",
+      {
+        category_id: 1,
+        title: "Customer 2 private ticket",
+        description: "This belongs to customer 2",
+        priority: "high",
+      },
+      customer2Token,
+    );
+
+    expect(created.status).toBe(201);
+
+    const res = await makeRequest(
+      "GET",
+      `/tickets/${created.data.id}`,
+      undefined,
+      customer1Token,
+    );
+
+    expect(res.status).toBe(403);
+    expect(res.data.error).toBe("Forbidden");
+  });
+
+  test("Customer cannot update ticket status", async () => {
+    const customerToken = await loginAndGetCustomerToken();
+
+    const created = await makeRequest(
+      "POST",
+      "/tickets",
+      {
+        category_id: 1,
+        title: "Customer status test",
+        description: "Testing customer permission",
+        priority: "high",
+      },
+      customerToken,
+    );
+
+    expect(created.status).toBe(201);
+
+    const res = await makeRequest(
+      "PATCH",
+      `/tickets/${created.data.id}/status`,
+      {
+        status: "resolved",
+      },
+      customerToken,
+    );
+
+    expect(res.status).toBe(403);
+    expect(res.data.error).toBe("Forbidden");
+  });
+
+  test("Unassigned agent cannot view ticket", async () => {
+    const customerToken = await loginAndGetCustomerToken();
+    const agentToken = await loginAndGetAgentToken();
+
+    const created = await makeRequest(
+      "POST",
+      "/tickets",
+      {
+        category_id: 1,
+        title: "Unassigned agent test",
+        description: "Agent should not access this ticket",
+        priority: "high",
+      },
+      customerToken,
+    );
+
+    expect(created.status).toBe(201);
+
+    const res = await makeRequest(
+      "GET",
+      `/tickets/${created.data.id}`,
+      undefined,
+      agentToken,
+    );
+
+    expect(res.status).toBe(403);
+    expect(res.data.error).toBe("Forbidden");
+  });
+
+  test("Assigned agent can view ticket", async () => {
+    const customerToken = await loginAndGetCustomerToken();
+    const agentToken = await loginAndGetAgentToken();
+    const adminToken = await loginAndGetAdminToken();
+
+    const created = await makeRequest(
+      "POST",
+      "/tickets",
+      {
+        category_id: 1,
+        title: "Assigned agent test",
+        description: "Agent should access this ticket",
+        priority: "high",
+      },
+      customerToken,
+    );
+
+    expect(created.status).toBe(201);
+
+    const assigned = await makeRequest(
+      "PATCH",
+      `/tickets/${created.data.id}/assign`,
+      {
+        assignee: "Maya",
+      },
+      adminToken,
+    );
+
+    expect(assigned.status).toBe(200);
+
+    const res = await makeRequest(
+      "GET",
+      `/tickets/${created.data.id}`,
+      undefined,
+      agentToken,
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.data).toMatchObject({
+      id: created.data.id,
+      title: "Assigned agent test",
+    });
+  });
+
+  test("Unassigned agent cannot update ticket status", async () => {
+    const customerToken = await loginAndGetCustomerToken();
+    const agentToken = await loginAndGetAgentToken();
+
+    const created = await makeRequest(
+      "POST",
+      "/tickets",
+      {
+        category_id: 1,
+        title: "Unassigned status update test",
+        description: "Agent is not assigned",
+        priority: "medium",
+      },
+      customerToken,
+    );
+
+    expect(created.status).toBe(201);
+
+    const res = await makeRequest(
+      "PATCH",
+      `/tickets/${created.data.id}/status`,
+      {
+        status: "resolved",
+      },
+      agentToken,
+    );
+
+    expect(res.status).toBe(403);
+    expect(res.data.error).toBe("Forbidden");
+  });
+
+  test("Assigned agent can update ticket status", async () => {
+    const customerToken = await loginAndGetCustomerToken();
+    const adminToken = await loginAndGetAdminToken();
+    const agentToken = await loginAndGetAgentToken();
+
+    const created = await makeRequest(
+      "POST",
+      "/tickets",
+      {
+        category_id: 1,
+        title: "Status update permission test",
+        description: "Testing assigned agent update",
+        priority: "medium",
+      },
+      customerToken,
+    );
+
+    expect(created.status).toBe(201);
+
+    const assigned = await makeRequest(
+      "PATCH",
+      `/tickets/${created.data.id}/assign`,
+      {
+        assignee: "Maya",
+      },
+      adminToken,
+    );
+
+    expect(assigned.status).toBe(200);
+
+    const res = await makeRequest(
+      "PATCH",
+      `/tickets/${created.data.id}/status`,
+      {
+        status: "resolved",
+      },
+      agentToken,
+    );
+
+    expect(res.status).toBe(200);
+
+    expect(res.data).toMatchObject({
+      id: created.data.id,
+      status: "resolved",
+    });
+  });
+
+  test("Agent cannot assign ticket", async () => {
+    const customerToken = await loginAndGetCustomerToken();
+    const agentToken = await loginAndGetAgentToken();
+
+    const created = await makeRequest(
+      "POST",
+      "/tickets",
+      {
+        category_id: 1,
+        title: "Agent assignment permission test",
+        description: "Agent should not assign tickets",
+        priority: "medium",
+      },
+      customerToken,
+    );
+
+    const res = await makeRequest(
+      "PATCH",
+      `/tickets/${created.data.id}/assign`,
+      {
+        assignee: "Maya",
+      },
+      agentToken,
+    );
+
+    expect(res.status).toBe(403);
+    expect(res.data.error).toBe("Forbidden");
+  });
+
+  test("Customer cannot delete ticket", async () => {
+    const customerToken = await loginAndGetCustomerToken();
+
+    const created = await makeRequest(
+      "POST",
+      "/tickets",
+      {
+        category_id: 1,
+        title: "Customer delete test",
+        description: "Customer should not delete ticket",
+        priority: "low",
+      },
+      customerToken,
+    );
+
+    const res = await makeRequest(
+      "DELETE",
+      `/tickets/${created.data.id}`,
+      undefined,
+      customerToken,
+    );
+
+    expect(res.status).toBe(403);
+    expect(res.data.error).toBe("Forbidden");
   });
 
   test("unknown route should return 404", async () => {

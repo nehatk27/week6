@@ -15,13 +15,17 @@ export async function createTicketController(
   req: Request,
   res: Response,
 ): Promise<void> {
-  const { customer_id, category_id, title, description, priority, assignee } =
-    req.body;
+  if (!req.user) {
+    res.status(401).json({
+      error: "Unauthorized",
+      statusCode: 401,
+    });
+    return;
+  }
+
+  const { category_id, title, description, priority } = req.body;
 
   if (
-    typeof customer_id !== "number" ||
-    !Number.isInteger(customer_id) ||
-    customer_id < 1 ||
     typeof category_id !== "number" ||
     !Number.isInteger(category_id) ||
     category_id < 1 ||
@@ -30,9 +34,7 @@ export async function createTicketController(
     typeof description !== "string" ||
     description.trim() === "" ||
     typeof priority !== "string" ||
-    !["high", "medium", "low"].includes(priority) ||
-    (assignee !== undefined &&
-      (typeof assignee !== "string" || assignee.trim() === ""))
+    !["high", "medium", "low"].includes(priority)
   ) {
     res.status(400).json({
       error: "Validation failed",
@@ -42,12 +44,11 @@ export async function createTicketController(
   }
 
   const newTicket = await createTicket(
-    customer_id,
+    req.user,
     category_id,
     title.trim(),
     description.trim(),
     priority as "high" | "medium" | "low",
-    assignee?.trim(),
   );
   res.status(201).json(newTicket);
 }
@@ -56,6 +57,13 @@ export async function listTicketsController(
   req: Request,
   res: Response,
 ): Promise<void> {
+  if (!req.user) {
+    res.status(401).json({
+      error: "Unauthorized",
+      statusCode: 401,
+    });
+    return;
+  }
   const {
     page,
     pageSize,
@@ -186,16 +194,19 @@ export async function listTicketsController(
     }
   }
 
-  const result = await listTickets({
-    page: validatedPage,
-    pageSize: validatedPageSize,
-    status: status as TicketQuery["status"],
-    priority: priority as TicketQuery["priority"],
-    assignee: assignee as string | undefined,
-    search: search as string | undefined,
-    sortField: sortField as string | undefined,
-    sortDirection: sortDirection as TicketQuery["sortDirection"],
-  });
+  const result = await listTickets(
+    {
+      page: validatedPage,
+      pageSize: validatedPageSize,
+      status: status as TicketQuery["status"],
+      priority: priority as TicketQuery["priority"],
+      assignee: assignee as string | undefined,
+      search: search as string | undefined,
+      sortField: sortField as string | undefined,
+      sortDirection: sortDirection as TicketQuery["sortDirection"],
+    },
+    req.user,
+  );
   res.status(200).json({
     data: result.tickets,
     pagination: {
@@ -221,7 +232,16 @@ export async function getTicketByIdController(
     return;
   }
 
-  const ticket = await getTicketById(id);
+  if (!req.user) {
+    res.status(401).json({
+      error: "Unauthorized",
+      statusCode: 401,
+    });
+    return;
+  }
+
+  const ticket = await getTicketById(id, req.user);
+
   res.status(200).json(ticket);
 }
 
@@ -245,9 +265,18 @@ export async function updateTicketStatusController(
     return;
   }
 
+  if (!req.user) {
+    res.status(401).json({
+      error: "Unauthorized",
+      statusCode: 401,
+    });
+    return;
+  }
+
   const ticket = await updateTicketStatus(
     id,
     status as "open" | "in-progress" | "resolved",
+    req.user,
   );
   res.status(200).json(ticket);
 }
@@ -291,7 +320,5 @@ export async function deleteTicketController(
   }
   await deleteTicket(id);
 
-  res.status(200).json({
-    message: `Ticket with ID ${id} deleted successfully`,
-  });
+  res.status(204).send();
 }

@@ -269,3 +269,25 @@ prisma.config.ts
 ```
 
 The project uses PostgreSQL's default `public` schema, so `@@schema(...)` is not required.
+
+
+# Permission Matrix
+CUSTOMER
+- Create own tickets
+- View own tickets
+- Cannot update status
+- Cannot assign
+- Cannot delete
+
+AGENT
+- View assigned tickets
+- Update assigned tickets
+- Cannot assign
+- Cannot delete
+
+ADMIN
+- View all tickets
+- Update all tickets
+- Assign tickets
+- Delete tickets
+- Manage users

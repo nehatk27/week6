@@ -40,7 +40,9 @@ model customers {
   name       String
   email      String    @unique
   created_at DateTime  @default(now()) @db.Timestamp(6)
+  user_id    Int?      @unique
   tickets    tickets[]
+  users      users?    @relation(fields: [user_id], references: [id])
 }
 
 model status_history {
@@ -80,6 +82,7 @@ model users {
   password_hash  String
   role           String
   created_at     DateTime         @default(now()) @db.Timestamp(6)
+  customers      customers?
   assignments    assignments[]
   comments       comments[]
   status_history status_history[]
