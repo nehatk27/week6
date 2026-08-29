@@ -43,6 +43,14 @@ export function errorHandler(
     return;
   }
 
+  if (error instanceof Error && "status" in error && error.status === 413) {
+    res.status(413).json({
+      error: "Payload Too Large",
+      statusCode: 413,
+    });
+    return;
+  }
+
   res.status(500).json({
     error: "Internal Server Error",
     statusCode: 500,

@@ -4,7 +4,6 @@ import { resetTestDatabase } from "./testUtils";
 import prismaTest from "../db/prismaTest";
 
 import * as ticketRepository from "../repositories/ticketRepository";
-import { title } from "node:process";
 
 let serverInstance: http.Server | undefined;
 let baseUrl = "";
@@ -14,7 +13,8 @@ async function makeRequest(
   url: string,
   body?: unknown,
   token?: string,
-): Promise<{ status: number; data: any }> {
+  origin?: string,
+): Promise<{ status: number; data: any; headers: Headers }> {
   const headers: Record<string, string> = {};
 
   if (body) {
@@ -22,6 +22,10 @@ async function makeRequest(
   }
   if (token) {
     headers.Authorization = `Bearer ${token}`;
+  }
+
+  if (origin) {
+    headers.Origin = origin;
   }
 
   const response = await fetch(`${baseUrl}${url}`, {
@@ -35,6 +39,7 @@ async function makeRequest(
   return {
     status: response.status,
     data: text ? JSON.parse(text) : {},
+    headers: response.headers,
   };
 }
 
@@ -709,5 +714,35 @@ describe("Ticket API tests", () => {
 
     expect(res.status).toBe(404);
     expect(res.data.statusCode).toBe(404);
+  });
+
+  describe("Security protection", () => {
+    test("should include security headers", async () => {
+      const res = await makeRequest("GET", "/health");
+      expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    });
+
+    test("should reject request bodies larger than 100kb", async () => {
+      const largeDescription = "a".repeat(101 * 1024);
+
+      const res = await makeRequest("POST", "/tickets", {
+        category_id: 1,
+        title: "Large ticket",
+        description: largeDescription,
+        priority: "high",
+      });
+      expect(res.status).toBe(413);
+    });
+
+    test("should not allow browser origins by default", async () => {
+      const response = await makeRequest(
+        "GET",
+        "/health",
+        undefined,
+        undefined,
+        "http://malicious-site.com",
+      );
+      expect(response.headers.get("access-control-allow-origin")).toBeNull();
+    });
   });
 });

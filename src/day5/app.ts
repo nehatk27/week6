@@ -1,13 +1,26 @@
 import express from "express";
+import helmet from "helmet";
+import cors from "cors";
+
 import ticketRoutes from "./routes/ticketRoutes";
 import authRoutes from "./routes/authRoutes";
 import { logger } from "./middleware/logger";
 import { notFound } from "./middleware/notFound";
 import { errorHandler } from "./middleware/errorHandler";
 import { checkDatabaseConnection } from "./db/database";
+import { generalLimiter } from "./middleware/rateLimiter";
 
 export const app = express();
-app.use(express.json());
+
+app.use(helmet());
+app.use(
+  cors({
+    origin: false,
+  }),
+);
+app.use(express.json({ limit: "100kb" }));
+app.use(generalLimiter);
+
 app.use(logger);
 
 app.get("/health", async (_req, res) => {
@@ -27,6 +40,6 @@ app.get("/health", async (_req, res) => {
 });
 
 app.use(ticketRoutes);
-app.use("/auth",authRoutes);
+app.use("/auth", authRoutes);
 app.use(notFound);
 app.use(errorHandler);
