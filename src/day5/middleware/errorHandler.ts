@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
+import { logError } from "../utils/logger";
 
 export class NotFoundError extends Error {
   constructor(message: string) {
@@ -20,7 +21,12 @@ export function errorHandler(
   res: Response,
   next: NextFunction,
 ): void {
-  console.error(error);
+  logError("Request failed", {
+    requestId: req.requestId,
+    method: req.method,
+    url: req.originalUrl,
+    error: error instanceof Error ? error.message : "Unknown error",
+  });
 
   if (res.headersSent) {
     next(error);

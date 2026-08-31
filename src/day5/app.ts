@@ -4,6 +4,7 @@ import cors from "cors";
 
 import ticketRoutes from "./routes/ticketRoutes";
 import authRoutes from "./routes/authRoutes";
+import { requestId } from "./middleware/requestId";
 import { logger } from "./middleware/logger";
 import { notFound } from "./middleware/notFound";
 import { errorHandler } from "./middleware/errorHandler";
@@ -19,6 +20,7 @@ app.use(
   }),
 );
 app.use(express.json({ limit: "100kb" }));
+app.use(requestId);
 app.use(generalLimiter);
 
 app.use(logger);
