@@ -1,40 +1,63 @@
 # Support Ticket API
 
-A file-backed REST API built with Node.js, TypeScript and Express.
+A REST API built with Node.js, TypeScript, Express, PostgreSQL and Prisma.
 
 ## Setup
 
-```
+```bash
 npm install
 ```
 
+Create a `.env` file based on `.env.example`.
+
 ## Run
 
-```
-npm run dev <pathname>
+```bash
+npm run dev src/day5/server.ts
 ```
 
 Server:
 
-[http://localhost:3000](http://localhost:3000)
+http://localhost:3000
+
+## Swagger Documentation
+
+After starting the server:
+
+http://localhost:3000/api-docs
 
 ## Test
 
-```
+```bash
 npm test
 ```
 
 ## Build
 
-```
+```bash
 npm run build
 ```
 
-## API Endpoints
+# API Endpoints
+
+## Health
+
+| Method | Endpoint  | Purpose                       |
+| ------ | --------- | ----------------------------- |
+| GET    | `/health` | Check API and database health |
+
+## Authentication
+
+| Method | Endpoint         | Purpose               |
+| ------ | ---------------- | --------------------- |
+| POST   | `/auth/register` | Register a new user   |
+| POST   | `/auth/login`    | Login and receive JWT |
+| GET    | `/auth/me`       | Get current user      |
+
+## Tickets
 
 | Method | Endpoint              | Purpose       |
 | ------ | --------------------- | ------------- |
-| GET    | `/health`             | Health check  |
 | POST   | `/tickets`            | Create ticket |
 | GET    | `/tickets`            | List tickets  |
 | GET    | `/tickets/:id`        | Get ticket    |
@@ -42,94 +65,104 @@ npm run build
 | PATCH  | `/tickets/:id/assign` | Assign ticket |
 | DELETE | `/tickets/:id`        | Delete ticket |
 
-## API Examples
+# Authentication
 
-### Create Ticket
+Protected routes require a JWT token:
 
-**POST** `/tickets`
-
-Content-Type: `application/json`
-
-```json
-{
-  "title": "Unable to login",
-  "description": "Login fails with an error",
-  "priority": "high"
-}
+```http
+Authorization: Bearer <token>
 ```
 
-### Update status
+# Ticket Query Parameters
 
-**PATCH** `/tickets/1/status`
+`GET /tickets` supports:
 
-Content-Type: `application/json`
+- `page`
+- `pageSize`
+- `status`
+- `priority`
+- `assignee`
+- `search`
+- `sortField`
+- `sortDirection`
 
-```json
-{
-  "status": "resolved"
-}
+Example:
+
+```text
+GET /tickets?page=1&pageSize=10&priority=high
 ```
 
-### Assign ticket
+# Ticket Values
 
-**PATCH** `/tickets/1/assign`
+## Status
 
-Content-Type: `application/json`
+- `open`
+- `in-progress`
+- `resolved`
 
-```json
-{
-  "assignee": "Neha"
-}
-```
+## Priority
 
-# Prisma & Database
+- `high`
+- `medium`
+- `low`
 
-Prisma is used as the ORM to interact with the PostgreSQL database.
+# Security
 
-## Prisma Setup
+The API includes:
 
-```bash
-npm install prisma @types/node @types/pg --save-dev
-npm install @prisma/client @prisma/adapter-pg pg dotenv
-```
+- Helmet security headers
+- CORS configuration
+- Request body size limit
+- Rate limiting
+- JWT authentication
+- Role-based authorization
+- Centralized error handling
 
-## Database Connection
+# Roles
 
-Set the database URL in `.env`:
+## USER
 
-```env
-DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/support_ticket_db"
-```
+A newly registered user.
 
-Do not commit `.env`.
+A USER can have a linked customer profile in the `customers` table.
 
-## Introspect Existing Database
+## CUSTOMER
 
-Pull the existing PostgreSQL structure into Prisma:
+Can:
 
-```bash
-npx prisma db pull
-```
+- Create own tickets
+- View own tickets
 
-This updates `prisma/schema.prisma` with the existing tables, relationships, indexes and constraints.
+Cannot:
 
-## Baseline Existing Database
+- Update ticket status
+- Assign tickets
+- Delete tickets
 
-Since the database existed before Prisma was introduced, it was baselined:
+## AGENT
 
-```bash
-mkdir -p prisma/migrations/0_init
-```
+Can:
 
-```bash
-npx prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > prisma/migrations/0_init/migration.sql
-```
+- View assigned tickets
+- Update assigned tickets
 
-Review the generated SQL, then mark the migration as already applied:
+Cannot:
 
-```bash
-npx prisma migrate resolve --applied 0_init
-```
+- Assign tickets
+- Delete tickets
+
+## ADMIN
+
+Can:
+
+- View all tickets
+- Update all tickets
+- Assign tickets
+- Delete tickets
+
+# Database
+
+Prisma is used as the ORM with PostgreSQL.
 
 ## Generate Prisma Client
 
@@ -137,157 +170,40 @@ npx prisma migrate resolve --applied 0_init
 npx prisma generate
 ```
 
-The generated client is placed in:
-
-```text
-src/generated/prisma/
-```
-
-This directory is generated automatically and is not committed.
-
-## Migration Commands
-
-Check migration status:
+## Migration Status
 
 ```bash
 npx prisma migrate status
 ```
 
-Create and apply a new migration after changing `schema.prisma`:
+## Create Migration
 
 ```bash
 npx prisma migrate dev --name <migration-name>
 ```
 
-For example:
-
-```bash
-npx prisma migrate dev --name add_ticket_due_date
-```
-
-This creates the migration, generates the SQL, applies it to the development database and regenerates Prisma Client.
-
-Always inspect the generated `migration.sql` before committing it.
-
-Apply existing migrations:
-
-```bash
-npx prisma migrate deploy
-```
-
-## Seed Data
-
-The seed script is located at:
-
-```text
-prisma/seed.ts
-```
-
-It creates initial/sample customers, categories, users, tickets and assignments.
-
-Run it with:
+## Seed Database
 
 ```bash
 npx prisma db seed
 ```
 
-The seed command is configured in `prisma.config.ts`.
-
 ## Prisma Studio
-
-View and manage database records using Prisma Studio:
 
 ```bash
 npx prisma studio
 ```
 
-## PostgreSQL
+# Environment Variables
 
-Connect directly to the database:
+Required variables:
 
-```bash
-sudo -u postgres psql -d support_ticket_db
+```env
+DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/support_ticket_db"
+
+TEST_DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/support_ticket_test_db"
+
+JWT_SECRET="your-secret-key"
 ```
 
-Example:
-
-```sql
-SELECT * FROM customers;
-SELECT * FROM categories;
-SELECT * FROM users;
-SELECT * FROM tickets;
-SELECT * FROM assignments;
-```
-
-## Database Development Workflow
-
-For future schema changes:
-
-1. Modify `prisma/schema.prisma`.
-2. Create a migration:
-
-```bash
-npx prisma migrate dev --name <migration-name>
-```
-
-3. Inspect the generated `migration.sql`.
-4. Check migration status:
-
-```bash
-npx prisma migrate status
-```
-
-5. Prisma Client is regenerated automatically by `migrate dev`. It can also be generated manually:
-
-```bash
-npx prisma generate
-```
-
-6. Run the seed script if required:
-
-```bash
-npx prisma db seed
-```
-
-7. Run tests:
-
-```bash
-npm test
-```
-
-## Prisma Structure
-
-```text
-prisma/
-├── schema.prisma
-├── seed.ts
-└── migrations/
-    └── 0_init/
-        └── migration.sql
-
-prisma.config.ts
-```
-
-The project uses PostgreSQL's default `public` schema, so `@@schema(...)` is not required.
-
-
-# Permission Matrix
-CUSTOMER
-- Create own tickets
-- View own tickets
-- Cannot update status
-- Cannot assign
-- Cannot delete
-
-AGENT
-- View assigned tickets
-- Update assigned tickets
-- Cannot assign
-- Cannot delete
-
-ADMIN
-- View all tickets
-- Update all tickets
-- Assign tickets
-- Delete tickets
-- Manage users
+Do not commit `.env`.
